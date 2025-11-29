@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Retro TV Typewriter</title>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --tv-bg: #2a2a2a;
+            --screen-bg: #ff6600;
+            --screen-text: #2a1a00;
+            --paper-color: #fcf8f0;
+            --knob-orange: #ff5722;
+            --print-dark: #333;
+            --print-light: #888;
+            --tv-offset-bottom: 100px;
+            --dot-color: rgba(120, 120, 120, 0.25);
+            --dot-size: 1px;
+            --dot-spacing: 30px;
+            --polaroid-frame-color: #fff;
+            --polaroid-shadow: rgba(0,0,0,0.4);
+        }
+
+        body {
+            background-color: #f5f5f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+            padding-top: 0;
+            padding-bottom: var(--tv-offset-bottom);
+
+            background-image:
+                radial-gradient(var(--dot-color) var(--dot-size), transparent var(--dot-size)),
+                radial-gradient(var(--dot-color) var(--dot-size), transparent var(--dot-size));
+            background-size: var(--dot-spacing) var(--dot-spacing);
+            background-position: 0 0, calc(var(--dot-spacing) / 2) calc(var(--dot-spacing) / 2);
+        }
+
+        /* --- TV 主体结构 --- */
+        .tv-container {
+            position: relative;
+            width: 288px;
+            height: 225px;
+            background: var(--tv-bg);
+            border-radius: 25px;
+            padding: 15px;
+            box-shadow:
+                inset 0 0 15px rgba(0,0,0,0.8),
+                0 8px 25px rgba(0,0,0,0.5);
+            border: 6px solid #111;
+            z-index: 100;
+        }
+
+        .screen-bezel {
+            background: #000;
+            padding: 12px;
+            border-radius: 18px;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.1);
+        }
+
+        .screen {
+            background: var(--screen-bg);
+            height: 140px;
+            border-radius: 12px;
+            padding: 8px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 0 25px rgba(0,0,0,0.3), 0 0 15px var(--screen-bg);
+            background-image: linear-gradient(rgba(0,0,0,0.1) 50%, transparent 50%);
+            background-size: 100% 3px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen-content textarea {
+            width: 100%;
+            height: 70px;
+            background: transparent;
+            border: none;
+            resize: none;
+            color: var(--screen-text);
+            font-family: 'VT323', monospace;
+            font-size: 1.2rem;
+            outline: none;
+        }
+
+        .screen-content textarea::placeholder {
+            color: rgba(42, 26, 0, 0.5);
+        }
+
+        #img-preview-container {
+            height: 50px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            align-items: flex-start;
+            justify-content: flex-start;
+            margin-top: 5px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        #img-preview-container img {
+            max-height: 100%;
+            max-width: 60px;
+            border: 1px solid var(--screen-text);
+            filter: grayscale(100%) sepia(1) contrast(1.5);
+        }
+
+        /* --- 控制面板区 --- */
+        .controls-area {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding: 0 8px;
+        }
+
+        .knobs {
+            display: flex;
+            gap: 8px;
+        }
+        .knob {
+            width: 20px;
+            height: 20px;
+            background: #111; /* 全部黑色 */
+            border-radius: 50%;
+            border: 2px solid #000;
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #fff;
+            font-size: 10px; /* 图标更小 */
+        }
+        .knob.orange { background: #111; } /* 去掉橙色，保持黑色 */
+
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        .btn {
+            background: #333;
+            color: var(--screen-bg);
+            border: 2px solid #000;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-family: 'VT323', monospace;
+            font-size: 1rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            box-shadow: 0 3px 0 #000;
+            transition: all 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn i {
+            font-size: 1.1rem;
+        }
+        .btn:active { transform: translateY(3px); box-shadow: none;}
+        .btn-print {
+            background: var(--knob-orange);
+            color: #000;
+            padding: 6px 20px;
+        }
+        #image-input { display: none; }
+
+        /* --- 打印输出区域 --- */
+        #paper-area {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* --- 便签纸条样式 --- */
+        .output-item {
+            position: absolute;
+            pointer-events: auto;
+            cursor: grab;
+            transform-origin: center top;
+            opacity: 0;
+            transition: transform 0.1s ease-out;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+        .output-item.active {
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            transform: scale(1.05) rotate(0deg) !important;
+        }
+
+        .paper-strip {
+            width: 180px;
+            background: var(--paper-color);
+            color: var(--print-dark);
+            padding: 15px;
+            font-family: 'VT323', monospace;
+            font-weight: normal;
+            font-size: 1.1rem;
+            letter-spacing: 0.5px;
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E");
+            border-bottom: 5px solid transparent;
+            border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 5L2.5 7.5L5 5L7.5 7.5L10 5L7.5 2.5L5 5L2.5 2.5L0 5Z' fill='%23fcf8f0'/%3E%3C/svg%3E") 5 repeat;
+            background-clip: padding-box;
+        }
+
+        .paper-content {
+            min-height: 20px;
+            padding: 5px 0;
+            line-height: 1.3;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .note-header-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.65rem; /* 更小 */
+            color: var(--print-light); /* 更浅 */
+            margin-bottom: 5px;
+        }
+
+        .note-header-id {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.65rem; /* 更小 */
+            color: var(--print-light); /* 更浅 */
+            margin-bottom: 10px;
+        }
+
+        .paper-strip hr.dashed {
+            border: none;
+            border-top: 1px dashed var(--print-light);
+            margin: 10px 0;
+        }
+
+        .paper-strip hr.solid {
+            border: none;
+            border-top: 1px dashed var(--print-light); /* 改为虚线 */
+            margin: 10px 0;
+        }
+
+        /* 去掉波浪线 */
+        .wavy-line {
+            display: none;
+        }
+
+        .note-footer-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.6rem; /* 更小 */
+            color: var(--print-light); /* 更浅 */
+            margin-top: 15px;
+        }
+        .note-footer-tear {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.6rem; /* 更小 */
+            color: var(--print-light); /* 更浅 */
+        }
+
+        /* --- 拍立得照片样式 --- */
+        .polaroid-photo {
+            width: 180px;
+            background-color: var(--polaroid-frame-color);
+            padding: 10px 10px 30px 10px;
+            border-radius: 2px;
+            box-sizing: content-box;
+            text-align: center;
+            font-family: 'VT323', monospace;
+            font-size: 0.9rem;
+            color: var(--print-dark);
+            line-height: 1.2;
+            position: relative;
+        }
+
+        .polaroid-photo img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin-bottom: 5px;
+        }
+        .polaroid-photo .polaroid-caption {
+            display: block;
+            margin-top: 5px;
+            font-size: 0.8em;
+            color: var(--print-light);
+            text-align: right; /* 时间靠右 */
+        }
+
+        /* 图标徽章容器 - 图片下方，时间左边 */
+        .icon-badges {
+            display: flex;
+            gap: 4px; /* 横向排列，不重叠 */
+            justify-content: flex-start; /* 左对齐 */
+            margin-bottom: 5px; /* 与图片和时间分隔 */
+        }
+        .icon-badge {
+            font-size: 12px; /* 更小 */
+            display: none;
+        }
+        .icon-badge.heart { color: #999; } /* 未点击时线型灰色 */
+        .icon-badge.star { color: #999; }
+        .icon-badge.bookmark { color: #999; }
+
+        /* 点击后显示颜色 */
+        .icon-badge.heart.active { color: #e74c3c; }
+        .icon-badge.star.active { color: #f1c40f; }
+        .icon-badge.bookmark.active { color: #3498db; }
+
+        /* 统一的动画类 */
+        .output-item.ejecting {
+            animation: ejectPaper 0.8s ease-out forwards;
+        }
+
+        /* 打字机光标效果 */
+        .typing-cursor::after {
+            content: '|';
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* 吐出动画 */
+        @keyframes ejectPaper {
+            0% { opacity: 1; transform: translateY(50px) scale(0.9); }
+            100% { opacity: 1; transform: translateY(-100px) scale(1) rotate(calc(var(--rand-rotate, 0) * 1deg)); }
+        }
+
+        /* 删除按钮 */
+        .delete-btn {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 3px 8px;
+            background: #e0e0e0;
+            color: #d9534f;
+            border: 1px solid #d9534f;
+            border-radius: 5px;
+            font-family: Arial, sans-serif;
+            font-size: 0.7rem;
+            cursor: pointer;
+            display: none;
+            text-transform: uppercase;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            z-index: 101;
+        }
+
+        .output-item:hover .delete-btn,
+        .output-item.active .delete-btn {
+            display: block;
+        }
+
+        /* --- 粒子效果样式 --- */
+        .particle {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            background-color: var(--paper-color);
+            pointer-events: none;
+            z-index: 200;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="tv-container">
+        <div class="printer-slot"></div>
+
+        <div class="screen-bezel">
+            <div class="screen">
+                <div class="screen-content">
+                    <textarea id="text-input" placeholder="TYPE YOUR MESSAGE HERE..."></textarea>
+                    <div id="img-preview-container">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-area">
+            <div class="knobs">
+                <div class="knob" id="knob-heart" title="heart"><i class="fas fa-heart"></i></div>
+                <div class="knob" id="knob-star" title="star"><i class="fas fa-star"></i></div>
+                <div class="knob" id="knob-bookmark" title="bookmark"><i class="fas fa-bookmark"></i></div>
+            </div>
+            <div class="actions">
+                <button class="btn" onclick="document.getElementById('image-input').click()" title="Load Images">
+                    <i class="fas fa-camera"></i>
+                </button>
+                <input type="file" id="image-input" accept="image/*" multiple>
+                <button class="btn btn-print" id="print-btn" title="Print Note">PRINT</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="paper-area"></div>
+
+    <script>
+        const textInput = document.getElementById('text-input');
+        const imageInput = document.getElementById('image-input');
+        const imgPreviewContainer = document.getElementById('img-preview-container');
+        const printBtn = document.getElementById('print-btn');
+        const paperArea = document.getElementById('paper-area');
+        const tvContainer = document.querySelector('.tv-container');
+
+        let uploadedImageDatas = [];
+        let zIndexCounter = 100;
+        let activeIcons = { heart: false, star: false, bookmark: false };
+
+        // --- 日期和时间格式化函数 ---
+        function getFormattedDateTime() {
+            const now = new Date();
+            const dateOptions = { year: '2-digit', month: '2-digit', day: '2-digit' };
+            const timeOptions = { hour: '2-digit', minute: '2-digit', hour12: false };
+
+            const date = now.toLocaleDateString('en-GB', dateOptions).replace(/\//g, '/');
+            const time = now.toLocaleTimeString('en-GB', timeOptions);
+
+            return { date, time };
+        }
+
+        // --- 生成随机流水号 ---
+        function generateSerialNumber() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012343456789';
+            let result = '';
+            for (let i = 0; i < 6; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return `D82FBA${result.substring(0, 2)}`;
+        }
+
+        // --- 图片上传处理 (支持多选) ---
+        imageInput.addEventListener('change', function(e) {
+            imgPreviewContainer.innerHTML = '';
+            uploadedImageDatas = [];
+
+            const files = e.target.files;
+            if (files.length > 0) {
+                Array.from(files).forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        uploadedImageDatas.push(event.target.result);
+                        const img = document.createElement('img');
+                        img.src = event.target.result;
+                        imgPreviewContainer.appendChild(img);
+                    }
+                    reader.readAsDataURL(file);
+                });
+            }
+        });
+
+        // --- 旋钮图标切换 ---
+        document.getElementById('knob-heart').addEventListener('click', function() {
+            activeIcons.heart = !activeIcons.heart;
+            this.style.color = activeIcons.heart ? '#e74c3c' : '#fff';
+        });
+        document.getElementById('knob-star').addEventListener('click', function() {
+            activeIcons.star = !activeIcons.star;
+            this.style.color = activeIcons.star ? '#f1c40f' : '#fff';
+        });
+        document.getElementById('knob-bookmark').addEventListener('click', function() {
+            activeIcons.bookmark = !activeIcons.bookmark;
+            this.style.color = activeIcons.bookmark ? '#3498db' : '#fff';
+        });
+
+        // --- 通用打印逻辑函数 ---
+        function ejectOutput(element, animationCallback) {
+            const tvRect = tvContainer.getBoundingClientRect();
+            const initialTop = tvRect.top + 15;
+
+            element.style.left = tvRect.left + (tvRect.width / 2) - (element.offsetWidth / 2) + 'px'; // 居中
+            element.style.top = initialTop + 'px';
+
+            paperArea.appendChild(element);
+
+            void element.offsetWidth;
+            element.classList.add('ejecting');
+
+            element.addEventListener('animationend', () => {
+                const rect = element.getBoundingClientRect();
+                element.classList.remove('ejecting');
+
+                element.style.position = 'fixed';
+                element.style.top = rect.top + 'px';
+                element.style.left = rect.left + 'px';
+                element.style.opacity = '1';
+
+                animationCallback(); // 执行特定类型的动画回调
+                makeDraggable(element); // 使其可拖拽
+            }, { once: true });
+        }
+
+
+        // --- 打印功能核心逻辑 ---
+        printBtn.addEventListener('click', function() {
+            const text = textInput.value;
+            const hasText = text.trim().length > 0;
+            const hasImages = uploadedImageDatas.length > 0;
+
+            if (!hasText && !hasImages) return;
+
+            const { date, time } = getFormattedDateTime();
+            const serialNo = generateSerialNumber();
+
+            // 如果有文字，创建便签纸条
+            if (hasText) {
+                const strip = document.createElement('div');
+                strip.classList.add('output-item', 'paper-strip');
+                strip.style.setProperty('--rand-rotate', (Math.random() * 4 - 2)); // 便签纸条的随机旋转
+
+                const deleteBtn = document.createElement('div');
+                deleteBtn.classList.add('delete-btn');
+                deleteBtn.innerHTML = '×';
+                deleteBtn.onclick = function(e) {
+                    e.stopPropagation();
+                    explodeAndRemove(strip);
+                };
+
+                const headerTop = document.createElement('div');
+                headerTop.classList.add('note-header-top');
+                headerTop.innerHTML = `
+                    <span style="font-size:0.6rem;">柠檬·可乐·便签</span>
+                    <span>${date}</span>
+                `;
+                const headerId = document.createElement('div');
+                headerId.classList.add('note-header-id');
+                headerId.innerHTML = `
+                    <span>NO: ${serialNo}</span>
+                    <span>${time}</span>
+                `;
+
+                const contentWrapper = document.createElement('div');
+                contentWrapper.classList.add('paper-content');
+
+                const textContainer = document.createElement('div');
+                textContainer.classList.add('typing-cursor');
+                contentWrapper.appendChild(textContainer);
+
+                const footerBottom = document.createElement('div');
+                footerBottom.classList.add('note-footer-bottom');
+                footerBottom.innerHTML = `
+                    <span></span>
+                    <span></span>
+                `;
+                const footerTear = document.createElement('div');
+                footerTear.classList.add('note-footer-tear');
+                footerTear.textContent = '--- LEMON COLA ---';
+
+
+                strip.appendChild(deleteBtn);
+                strip.appendChild(headerTop);
+                strip.appendChild(headerId);
+                strip.appendChild(document.createElement('hr')).classList.add('dashed');
+                strip.appendChild(contentWrapper);
+                strip.appendChild(document.createElement('hr')).classList.add('dashed'); /* 改为虚线 */
+                strip.appendChild(document.createElement('div')).classList.add('wavy-line'); /* 保留空元素，样式已隐藏 */
+                strip.appendChild(footerBottom);
+                strip.appendChild(footerTear);
+
+                ejectOutput(strip, () => typewriterEffect(textContainer, text));
+            }
+
+            // 如果有图片，为每张图片创建拍立得相片
+            if (hasImages) {
+                uploadedImageDatas.forEach(imgData => {
+                    const polaroid = document.createElement('div');
+                    polaroid.classList.add('output-item', 'polaroid-photo');
+                    const randomRotation = Math.random() * 8 - 4; // -4deg 到 +4deg
+                    polaroid.style.setProperty('--rand-rotate', randomRotation); // 拍立得照片的随机旋转
+
+                    const deleteBtn = document.createElement('div');
+                    deleteBtn.classList.add('delete-btn');
+                    deleteBtn.innerHTML = '×';
+                    deleteBtn.onclick = function(e) {
+                        e.stopPropagation();
+                        explodeAndRemove(polaroid);
+                    };
+
+                    const img = document.createElement('img');
+                    img.src = imgData;
+                    const caption = document.createElement('span');
+                    caption.classList.add('polaroid-caption');
+                    caption.textContent = `${date} ${time}`; // 可以在拍立得底部显示日期时间
+
+                    // 添加图标徽章到图片下方，时间左边
+                    const iconBadges = document.createElement('div');
+                    iconBadges.classList.add('icon-badges');
+                    if (activeIcons.heart) {
+                        const heartIcon = document.createElement('i');
+                        heartIcon.classList.add('fas', 'fa-heart', 'icon-badge', 'heart');
+                        heartIcon.style.display = 'block';
+                        heartIcon.classList.add('active'); /* 点击后显示颜色 */
+                        iconBadges.appendChild(heartIcon);
+                    }
+                    if (activeIcons.star) {
+                        const starIcon = document.createElement('i');
+                        starIcon.classList.add('fas', 'fa-star', 'icon-badge', 'star');
+                        starIcon.style.display = 'block';
+                        starIcon.classList.add('active');
+                        iconBadges.appendChild(starIcon);
+                    }
+                    if (activeIcons.bookmark) {
+                        const bookmarkIcon = document.createElement('i');
+                        bookmarkIcon.classList.add('fas', 'fa-bookmark', 'icon-badge', 'bookmark');
+                        bookmarkIcon.style.display = 'block';
+                        bookmarkIcon.classList.add('active');
+                        iconBadges.appendChild(bookmarkIcon);
+                    }
+
+                    polaroid.appendChild(deleteBtn);
+                    polaroid.appendChild(img);
+                    polaroid.appendChild(iconBadges); /* 图标在图片下方，时间左边 */
+                    polaroid.appendChild(caption);
+
+                    ejectOutput(polaroid, () => {
+                        polaroid.style.transform = `rotate(${randomRotation}deg)`; // 动画结束时应用旋转
+                    });
+                });
+            }
+
+            // 清空输入
+            textInput.value = '';
+            imageInput.value = '';
+            imgPreviewContainer.innerHTML = '';
+            uploadedImageDatas = [];
+        });
+
+        // --- 打字机效果实现 ---
+        function typewriterEffect(element, text) {
+            let i = 0;
+            function type() {
+                if (i < text.length) {
+                    element.textContent += text.charAt(i);
+                    i++;
+                    let delay = Math.random() * 80 + 30;
+                    setTimeout(type, delay);
+                } else {
+                    element.classList.remove('typing-cursor');
+                }
+            }
+            if (text && text.length > 0) {
+                type();
+            } else {
+                element.classList.remove('typing-cursor');
+            }
+        }
+
+        // --- 拖拽功能实现 (兼容手机) ---
+        function makeDraggable(element) {
+            let isDragging = false;
+            let offsetX, offsetY;
+            let touchTimer = null;
+            const initialRotation = parseFloat(element.style.getPropertyValue('--rand-rotate')) || 0; // 获取初始随机旋转
+
+            const startDrag = (e) => {
+                if (e.target.classList.contains('delete-btn')) return;
+
+                document.querySelectorAll('.output-item').forEach(item => { // 统一处理所有可拖拽项
+                    if (item !== element) item.classList.remove('active');
+                });
+                element.classList.add('active');
+
+
+                isDragging = true;
+                const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+
+                const rect = element.getBoundingClientRect();
+                offsetX = clientX - rect.left;
+                offsetY = clientY - rect.top;
+
+                element.style.cursor = 'grabbing';
+                element.style.zIndex = ++zIndexCounter;
+
+                // 拖拽时取消随机旋转，并稍微放大
+                element.style.transform = `scale(1.05) rotate(0deg)`;
+                e.preventDefault();
+
+                if (e.type.includes('touch')) {
+                    touchTimer = setTimeout(() => {
+                    }, 300);
+                }
+            };
+
+            const drag = (e) => {
+                if (!isDragging) return;
+
+                if (touchTimer) {
+                    clearTimeout(touchTimer);
+                    touchTimer = null;
+                }
+
+                const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+
+                const x = clientX - offsetX;
+                const y = clientY - offsetY;
+                element.style.left = x + 'px';
+                element.style.top = y + 'px';
+                e.preventDefault();
+            };
+
+            const endDrag = (e) => {
+                if (isDragging) {
+                    isDragging = false;
+                    element.style.cursor = 'grab';
+                    // 停止拖拽时恢复初始的随机旋转
+                    element.style.transform = `scale(1) rotate(${initialRotation}deg)`;
+                }
+                if (!e.type.includes('touch')) {
+                    element.classList.remove('active');
+                }
+            };
+
+            document.addEventListener('mousedown', removeActive, true);
+            document.addEventListener('touchstart', removeActive, true);
+
+            function removeActive(e) {
+                let isInsideOutputItem = false;
+                let target = e.target;
+                while(target) {
+                    if (target.classList && target.classList.contains('output-item')) {
+                        isInsideOutputItem = true;
+                        break;
+                    }
+                    target = target.parentElement;
+                }
+
+                if (!isInsideOutputItem) {
+                     document.querySelectorAll('.output-item').forEach(item => {
+                        item.classList.remove('active');
+                    });
+                }
+            }
+
+
+            // 鼠标事件
+            element.addEventListener('mousedown', startDrag);
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', endDrag);
+
+            // 触屏事件
+            element.addEventListener('touchstart', startDrag, { passive: false });
+            document.addEventListener('touchmove', drag, { passive: false });
+            document.addEventListener('touchend', endDrag);
+        }
+
+        // --- 粒子消失效果 ---
+        function explodeAndRemove(element) {
+            const rect = element.getBoundingClientRect();
+            const numParticles = 30;
+            const colors = ['#fcf8f0', '#e0d8b0', '#d9534f', '#333'];
+
+            for (let i = 0; i < numParticles; i++) {
+                createParticle(rect.left + rect.width / 2, rect.top + rect.height / 2, colors);
+            }
+
+            element.remove();
+        }
+
+        function createParticle(x, y, colors) {
+            const particle = document.createElement('div');
+            particle.classList.add('particle');
+            particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+            particle.style.left = x + 'px';
+            particle.style.top = y + 'px';
+
+            const destinationX = (Math.random() - 0.5) * 300;
+            const destinationY = (Math.random() - 0.5) * 300;
+            const rotate = Math.random() * 520;
+            const duration = Math.random() * 500 + 400;
+
+            document.body.appendChild(particle);
+
+            const animation = particle.animate([
+                { transform: `translate(0, 0) rotate(0deg)`, opacity: 1 },
+                { transform: `translate(${destinationX}px, ${destinationY}px) rotate(${rotate}deg)`, opacity: 0 }
+            ], {
+                duration: duration,
+                easing: 'cubic-bezier(0, .9, .57, 1)'
+            });
+
+            animation.onfinish = () => {
+                particle.remove();
+            };
+        }
+    </script>
+</body>
+</html>
